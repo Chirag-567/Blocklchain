@@ -1,0 +1,32 @@
+{
+  "name": "blockchain",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "npm --prefix blockchain run dev",
+    "start": "npm --prefix blockchain run dev",
+    "build": "npm --prefix blockchain run build",
+    "lint": "npm --prefix blockchain run lint",
+    "preview": "npm --prefix blockchain run preview",
+    "postinstall": "npm --prefix blockchain install"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^6.0.5",
+    "eslint": "^10.8.0",
+    "tailwindcss": "^4.3.3",
+    "vite": "^8.2.0"
+  },
+  "allowScripts": {
+    "fsevents@2.3.3": true
+  }
+}

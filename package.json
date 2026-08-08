@@ -1,0 +1,15 @@
+{
+  "name": "college-pros",
+  "version": "1.0.0",
+  "description": "Blockchain Student Portfolio System",
+  "scripts": {
+    "install:all": "npm --prefix blockchain_backend install && npm --prefix blockchain_frontend install && npm --prefix blockchain_frontend/blockchain install",
+    "dev:backend": "npm --prefix blockchain_backend run dev",
+    "dev:frontend": "npm --prefix blockchain_frontend run dev",
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "start": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
