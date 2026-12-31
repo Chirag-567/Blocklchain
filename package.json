@@ -6,6 +6,9 @@
     "install:all": "npm --prefix blockchain_backend install && npm --prefix blockchain_frontend install && npm --prefix blockchain_frontend/blockchain install",
     "dev:backend": "npm --prefix blockchain_backend run dev",
     "dev:frontend": "npm --prefix blockchain_frontend run dev",
+    "seed": "npm --prefix blockchain_backend run seed",
+    "compile": "mkdir -p contracts_build && npx solc --bin --abi --optimize -o contracts_build/ blockchain_frontend/blockchain/contracts/StudentPortfolio.sol",
+    "deploy:sepolia": "node scripts/deploy.js",
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
     "start": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\""
   },
