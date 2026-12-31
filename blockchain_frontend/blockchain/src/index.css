@@ -1,8 +1,69 @@
 @import "tailwindcss";
 
+@theme {
+  /* Option A: Cyberpunk Crimson & Pitch Black Palette */
+  /* Surfaces & Pitch Black background */
+  --color-slate-50: #ffffff;
+  --color-slate-100: #ffffff; /* Primary Text: #FFFFFF */
+  --color-slate-200: #f4f4f6;
+  --color-slate-300: #e2e2e7;
+  --color-slate-400: #a1a1aa;
+  --color-slate-500: #71717a;
+  --color-slate-600: #52525c;
+  --color-slate-700: #383842;
+  --color-slate-800: #26262e; /* Card borders & subtle dividers */
+  --color-slate-900: #1c1c21; /* Cards: #1C1C21 */
+  --color-slate-950: #0f0f11; /* Background: #0F0F11 */
+
+  /* Cyberpunk Crimson primary scale */
+  --color-crimson-50: #fff1f2;
+  --color-crimson-100: #ffe4e6;
+  --color-crimson-200: #fecdd3;
+  --color-crimson-300: #fda4af; /* Accent: #FDA4AF */
+  --color-crimson-400: #fb7185;
+  --color-crimson-500: #f43f5e; /* Primary: #F43F5E */
+  --color-crimson-600: #e11d48;
+  --color-crimson-700: #be123c;
+  --color-crimson-800: #9f1239;
+  --color-crimson-900: #881337;
+  --color-crimson-950: #4c0519;
+
+  /* Rose scale mapped to match Crimson & Accent */
+  --color-rose-50: #fff1f2;
+  --color-rose-100: #ffe4e6;
+  --color-rose-200: #fecdd3;
+  --color-rose-300: #fda4af; /* Accent: #FDA4AF */
+  --color-rose-400: #fb7185;
+  --color-rose-500: #f43f5e; /* Primary: #F43F5E */
+  --color-rose-600: #e11d48;
+  --color-rose-700: #be123c;
+  --color-rose-800: #9f1239;
+  --color-rose-900: #881337;
+  --color-rose-950: #4c0519;
+
+  /* Cyan scale mapped to Cyberpunk Crimson & Accent for full backward compatibility */
+  --color-cyan-50: #fff1f2;
+  --color-cyan-100: #ffe4e6;
+  --color-cyan-200: #fecdd3;
+  --color-cyan-300: #fda4af; /* Accent: #FDA4AF */
+  --color-cyan-400: #fb7185;
+  --color-cyan-500: #f43f5e; /* Primary: #F43F5E */
+  --color-cyan-600: #e11d48;
+  --color-cyan-700: #be123c;
+  --color-cyan-800: #9f1239;
+  --color-cyan-900: #881337;
+  --color-cyan-950: #4c0519;
+}
+
 @layer base {
   body {
-    @apply bg-slate-950 text-slate-100 font-sans antialiased min-h-screen selection:bg-indigo-500 selection:text-white;
+    @apply bg-slate-950 text-slate-100 font-sans antialiased min-h-screen selection:bg-rose-500 selection:text-white;
+    background-color: #0f0f11;
+    color: #ffffff;
+    background-image:
+      radial-gradient(circle at 15% 10%, rgba(244, 63, 94, 0.08), transparent 40%),
+      radial-gradient(circle at 85% 20%, rgba(253, 164, 175, 0.05), transparent 35%);
+    background-attachment: fixed;
   }
 }
 
@@ -13,38 +74,53 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.6);
+  background: #0f0f11;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(51, 65, 85, 0.8);
+  background: #26262e;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(99, 102, 241, 0.8);
+  background: #f43f5e;
 }
 
 .glass-panel {
-  background: rgba(15, 23, 42, 0.75);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(28, 28, 33, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(244, 63, 94, 0.16);
 }
 
 .glass-card {
-  background: rgba(30, 41, 59, 0.5);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(28, 28, 33, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   transition: all 0.2s ease-in-out;
 }
 
 .glass-card:hover {
-  border-color: rgba(99, 102, 241, 0.3);
-  box-shadow: 0 10px 30px -10px rgba(99, 102, 241, 0.15);
+  border-color: rgba(244, 63, 94, 0.45);
+  box-shadow: 0 10px 30px -10px rgba(244, 63, 94, 0.22);
 }
 
 .pulse-glow {
-  box-shadow: 0 0 20px rgba(99, 102, 241, 0.25);
+  box-shadow: 0 0 20px rgba(244, 63, 94, 0.3);
+}
+
+/* Custom Pink Gradient Button for Add Data */
+.btn-add-data,
+.btn-pink-gradient {
+  background: linear-gradient(135deg, #E91E4D, #FB7185);
+  color: #ffffff;
+  box-shadow: 0 10px 25px -3px rgba(244, 63, 94, 0.25), 0 4px 6px -4px rgba(244, 63, 94, 0.25);
+  transition: all 0.2s ease-in-out;
+}
+
+.btn-add-data:hover,
+.btn-pink-gradient:hover {
+  background: linear-gradient(135deg, #BE123C, #F43F5E);
+  box-shadow: 0 14px 28px -4px rgba(244, 63, 94, 0.35), 0 6px 10px -4px rgba(244, 63, 94, 0.25);
 }

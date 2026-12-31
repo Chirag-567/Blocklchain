@@ -42,7 +42,7 @@ export default function VerifiedBadge({ record, compact = false }) {
           href={ipfsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-1 text-indigo-400 hover:text-indigo-300 hover:underline transition-colors"
+          className="flex items-center gap-1 text-rose-400 hover:text-rose-300 hover:underline transition-colors"
           title="View raw document on IPFS"
         >
           <FileText className="w-3.5 h-3.5" />

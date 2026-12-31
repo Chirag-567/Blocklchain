@@ -52,13 +52,18 @@ export const SUPPORTED_NETWORKS = {
       symbol: "ETH",
       decimals: 18,
     },
-    rpcUrls: ["https://rpc.sepolia.org"],
+    rpcUrls: [
+      "https://ethereum-sepolia-rpc.publicnode.com",
+      "https://rpc2.sepolia.org",
+      "https://rpc.sepolia.org"
+    ],
     blockExplorerUrls: ["https://sepolia.etherscan.io/"],
   },
 };
 
-// Default network ID (Polygon Amoy Testnet)
-export const DEFAULT_CHAIN_ID = 80002;
+// Default network ID (Defaults to Sepolia 11155111, or configurable via VITE_DEFAULT_CHAIN_ID)
+export const DEFAULT_CHAIN_ID = 
+  Number(import.meta.env?.VITE_DEFAULT_CHAIN_ID) || 11155111;
 
 // IPFS Gateway URLs for reading content
 export const IPFS_GATEWAYS = [

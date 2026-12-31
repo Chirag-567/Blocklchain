@@ -15,7 +15,7 @@ export default function App() {
     <WalletProvider>
       <ContractProvider>
         <Router>
-          <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
+          <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-rose-500 selection:text-white">
             <NetworkBanner />
             <Navbar />
             <main className="flex-1">

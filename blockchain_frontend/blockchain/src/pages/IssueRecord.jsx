@@ -11,7 +11,8 @@ import {
   Loader2, 
   AlertCircle,
   Award,
-  UserCheck
+  UserCheck,
+  Wallet
 } from "lucide-react";
 import { useWallet } from "../hooks/useWallet";
 import { useContract } from "../hooks/useContract";
@@ -19,7 +20,7 @@ import { uploadToIPFS } from "../services/ipfsService";
 import TxStatusAlert from "../components/TxStatusAlert";
 
 export default function IssueRecord() {
-  const { account, role, connectWallet, demoMode, setDemoRole } = useWallet();
+  const { account, realAccount, role, connectWallet, demoMode, setDemoRole, error: walletError } = useWallet();
   const { issueRecord } = useContract();
 
   const [studentAddress, setStudentAddress] = useState("");
@@ -107,7 +108,13 @@ export default function IssueRecord() {
 
   if (!account || !isIssuerAuthorized) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-16">
+      <div className="max-w-3xl mx-auto px-4 py-16 space-y-6">
+        {walletError && (
+          <div className="p-4 bg-rose-950/50 border border-rose-500/40 rounded-2xl flex items-center gap-3 text-rose-200 text-xs sm:text-sm">
+            <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />
+            <span><strong>Wallet Error:</strong> {walletError}</span>
+          </div>
+        )}
         <div className="glass-panel p-8 sm:p-12 rounded-3xl border border-amber-500/30 text-center space-y-6 shadow-2xl relative overflow-hidden">
           <div className="w-16 h-16 rounded-2xl bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center justify-center mx-auto">
             <ShieldAlert className="w-8 h-8" />
@@ -123,14 +130,16 @@ export default function IssueRecord() {
           </div>
 
           <div className="pt-2 flex flex-wrap items-center justify-center gap-4">
-            {!account ? (
+            {(!account || (demoMode && !realAccount)) && (
               <button
                 onClick={connectWallet}
-                className="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl shadow-lg transition-all"
+                className="px-6 py-3 bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-rose-500/25 transition-all flex items-center gap-2"
               >
-                Connect Wallet
+                <Wallet className="w-4 h-4" />
+                <span>Connect Wallet (MetaMask)</span>
               </button>
-            ) : demoMode ? (
+            )}
+            {demoMode ? (
               <button
                 onClick={() => setDemoRole("issuer")}
                 className="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl shadow-lg transition-all flex items-center gap-2"
@@ -138,7 +147,7 @@ export default function IssueRecord() {
                 <UserCheck className="w-4 h-4" />
                 <span>Switch to Demo Issuer Role</span>
               </button>
-            ) : (
+            ) : account && (
               <Link
                 to="/admin"
                 className="px-6 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-xl border border-slate-700 transition-all"
@@ -154,25 +163,37 @@ export default function IssueRecord() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-8">
-      <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-slate-800 space-y-3">
-        <div className="flex items-center gap-2">
-          <span className="px-3 py-1 bg-emerald-500/15 text-emerald-300 rounded-full text-xs font-semibold uppercase tracking-wider border border-emerald-500/30 flex items-center gap-1.5">
-            <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
-            Authorized Issuer Portal
-          </span>
+      <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <span className="px-3 py-1 bg-emerald-500/15 text-emerald-300 rounded-full text-xs font-semibold uppercase tracking-wider border border-emerald-500/30 flex items-center gap-1.5">
+              <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
+              Authorized Issuer Portal
+            </span>
+          </div>
+          <h1 className="text-3xl font-extrabold text-white tracking-tight">Issue Verifiable Student Record</h1>
+          <p className="text-xs sm:text-sm text-slate-400">
+            Upload student credential files to IPFS and mint immutable proof onto the smart contract.
+          </p>
         </div>
-        <h1 className="text-3xl font-extrabold text-white tracking-tight">Issue Verifiable Student Record</h1>
-        <p className="text-xs sm:text-sm text-slate-400">
-          Upload student credential files to IPFS and mint immutable proof onto the smart contract.
-        </p>
+
+        {demoMode && !realAccount && (
+          <button
+            onClick={connectWallet}
+            className="flex items-center justify-center gap-2 px-5 py-3 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl shadow-lg transition-all shrink-0"
+          >
+            <Wallet className="w-4 h-4" />
+            <span>Connect Real Wallet (MetaMask)</span>
+          </button>
+        )}
       </div>
 
       <TxStatusAlert txState={txState} onClose={resetForm} />
 
-      {formError && (
+      {(formError || walletError) && (
         <div className="p-4 bg-rose-950/40 border border-rose-500/30 rounded-2xl flex items-center gap-3 text-rose-200 text-xs">
           <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />
-          <span>{formError}</span>
+          <span>{formError || walletError}</span>
         </div>
       )}
 
@@ -196,12 +217,12 @@ export default function IssueRecord() {
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Record Title:</span>
-              <span className="text-indigo-300">{title}</span>
+              <span className="text-rose-300">{title}</span>
             </div>
             {uploadedIpfsResult && (
               <div className="flex justify-between">
                 <span className="text-slate-500">IPFS Hash:</span>
-                <span className="text-purple-300">{uploadedIpfsResult.hash.slice(0, 14)}...</span>
+                <span className="text-emerald-300">{uploadedIpfsResult.hash.slice(0, 14)}...</span>
               </div>
             )}
           </div>
@@ -209,7 +230,7 @@ export default function IssueRecord() {
           <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
             <Link
               to={`/portfolio/${studentAddress}`}
-              className="flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs rounded-xl shadow-md transition-all"
+              className="flex items-center gap-2 px-6 py-3 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl shadow-md transition-all"
             >
               <Award className="w-4 h-4" />
               <span>View Student Portfolio</span>
@@ -238,7 +259,7 @@ export default function IssueRecord() {
                 value={studentAddress}
                 onChange={(e) => setStudentAddress(e.target.value)}
                 disabled={txState.step === "signing" || txState.step === "pending" || ipfsUploading}
-                className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 text-slate-100 text-xs sm:text-sm font-mono rounded-xl px-4 py-3 outline-none transition-colors disabled:opacity-50"
+                className="w-full bg-slate-950 border border-slate-800 focus:border-rose-500 text-slate-100 text-xs sm:text-sm font-mono rounded-xl px-4 py-3 outline-none transition-colors disabled:opacity-50"
               />
             </div>
 
@@ -250,7 +271,7 @@ export default function IssueRecord() {
                 value={recordType}
                 onChange={(e) => setRecordType(e.target.value)}
                 disabled={txState.step === "signing" || txState.step === "pending" || ipfsUploading}
-                className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 text-slate-100 text-xs sm:text-sm rounded-xl px-4 py-3 outline-none transition-colors capitalize disabled:opacity-50"
+                className="w-full bg-slate-950 border border-slate-800 focus:border-rose-500 text-slate-100 text-xs sm:text-sm rounded-xl px-4 py-3 outline-none transition-colors capitalize disabled:opacity-50"
               >
                 <option value="project">Project Proof</option>
                 <option value="grade">Course Grade</option>
@@ -270,7 +291,7 @@ export default function IssueRecord() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               disabled={txState.step === "signing" || txState.step === "pending" || ipfsUploading}
-              className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 text-slate-100 text-xs sm:text-sm rounded-xl px-4 py-3 outline-none transition-colors disabled:opacity-50"
+              className="w-full bg-slate-950 border border-slate-800 focus:border-rose-500 text-slate-100 text-xs sm:text-sm rounded-xl px-4 py-3 outline-none transition-colors disabled:opacity-50"
             />
           </div>
 
@@ -284,7 +305,7 @@ export default function IssueRecord() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               disabled={txState.step === "signing" || txState.step === "pending" || ipfsUploading}
-              className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 text-slate-100 text-xs sm:text-sm rounded-xl px-4 py-3 outline-none transition-colors disabled:opacity-50"
+              className="w-full bg-slate-950 border border-slate-800 focus:border-rose-500 text-slate-100 text-xs sm:text-sm rounded-xl px-4 py-3 outline-none transition-colors disabled:opacity-50"
             />
           </div>
 
@@ -293,7 +314,7 @@ export default function IssueRecord() {
               Credential File (IPFS Upload) <span className="text-rose-400">*</span>
             </label>
 
-            <div className="border-2 border-dashed border-slate-800 hover:border-indigo-500/50 bg-slate-950/60 rounded-2xl p-6 text-center transition-colors">
+            <div className="border-2 border-dashed border-slate-800 hover:border-rose-500/50 bg-slate-950/60 rounded-2xl p-6 text-center transition-colors">
               <input
                 type="file"
                 id="file-upload"
@@ -302,12 +323,12 @@ export default function IssueRecord() {
                 className="hidden"
               />
               <label htmlFor="file-upload" className="cursor-pointer flex flex-col items-center gap-2">
-                <div className="w-12 h-12 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-xl bg-rose-500/10 text-rose-400 flex items-center justify-center">
                   <UploadCloud className="w-6 h-6" />
                 </div>
                 <div className="space-y-1">
                   {selectedFile ? (
-                    <div className="flex items-center gap-2 text-indigo-300 font-medium text-xs">
+                    <div className="flex items-center gap-2 text-rose-300 font-medium text-xs">
                       <FileText className="w-4 h-4" />
                       <span>{selectedFile.name} ({(selectedFile.size / 1024).toFixed(1)} KB)</span>
                     </div>

@@ -13,11 +13,11 @@ export default function TxStatusAlert({ txState, onClose }) {
   return (
     <div className="rounded-2xl border p-4 sm:p-5 shadow-xl backdrop-blur-md transition-all duration-300 my-4 animate-in fade-in slide-in-from-bottom-3">
       {txState.step === "signing" && (
-        <div className="flex items-start gap-4 text-indigo-200 bg-indigo-950/40 border-indigo-500/30 p-4 rounded-xl">
-          <Loader2 className="w-6 h-6 text-indigo-400 animate-spin shrink-0 mt-0.5" />
+        <div className="flex items-start gap-4 text-rose-200 bg-rose-950/40 border border-rose-500/30 p-4 rounded-xl">
+          <Loader2 className="w-6 h-6 text-rose-400 animate-spin shrink-0 mt-0.5" />
           <div className="space-y-1">
             <h4 className="font-semibold text-white text-base">Signature Requested</h4>
-            <p className="text-xs text-indigo-200/80">{txState.message || "Please confirm the transaction prompt in your wallet extension."}</p>
+            <p className="text-xs text-rose-200/80">{txState.message || "Please confirm the transaction prompt in your wallet extension."}</p>
           </div>
         </div>
       )}

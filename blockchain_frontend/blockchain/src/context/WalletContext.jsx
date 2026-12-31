@@ -3,6 +3,44 @@ import { ethers } from "ethers";
 import { SUPPORTED_NETWORKS, DEFAULT_CHAIN_ID, MOCK_ADMIN_ADDRESS, INITIAL_MOCK_ISSUERS } from "../constants/contractConfig";
 import { WalletContext } from "./WalletContextCore";
 
+const API_BASE = (import.meta.env?.VITE_API_URL || "http://localhost:5001/api").replace(/\/+$/, "");
+
+async function reportWalletDiagnostic(payload) {
+  const fullPayload = {
+    ...payload,
+    route: typeof window !== "undefined" ? window.location.pathname : "unknown",
+    hasEthereum: typeof window !== "undefined" && Boolean(window.ethereum),
+  };
+
+  if (fullPayload.level === "INFO") {
+    console.info("[Wallet Diagnostic]", fullPayload);
+  } else {
+    console.error("[Wallet Diagnostic]", fullPayload);
+  }
+
+  // Send to Vite dev server terminal middleware
+  try {
+    fetch("/__wallet_log", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(fullPayload),
+    }).catch(() => {});
+  } catch {
+    // ignore network errors
+  }
+
+  // Also send to Express backend terminal logger
+  try {
+    fetch(`${API_BASE}/diagnostics`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(fullPayload),
+    }).catch(() => {});
+  } catch {
+    // ignore network errors
+  }
+}
+
 export function WalletProvider({ children }) {
   const [account, setAccount] = useState(null);
   const [chainId, setChainId] = useState(null);
@@ -49,6 +87,12 @@ export function WalletProvider({ children }) {
           }
         } catch (err) {
           console.error("Error setting signer:", err);
+          reportWalletDiagnostic({
+            level: "ERROR",
+            code: err.code || "SIGNER_INIT_ERROR",
+            message: `Error initializing Web3 signer: ${err.message}`,
+            details: err.stack || err.toString(),
+          });
         }
       }
     }
@@ -123,9 +167,17 @@ export function WalletProvider({ children }) {
   const connectWallet = async () => {
     setError(null);
     if (typeof window === "undefined" || !window.ethereum) {
+      const errMsg = "MetaMask or Web3 wallet extension is not installed in your browser.";
       setStatus("no_wallet");
-      setError("MetaMask or Web3 wallet extension is not installed in your browser.");
-      return;
+      setError(errMsg);
+      reportWalletDiagnostic({
+        level: "ERROR",
+        demoMode,
+        code: "NO_WALLET_EXTENSION",
+        message: errMsg,
+        details: "window.ethereum is undefined. Install MetaMask extension or enable Web3 provider in browser.",
+      });
+      return { success: false, code: "NO_WALLET_EXTENSION", error: errMsg };
     }
 
     try {
@@ -134,27 +186,57 @@ export function WalletProvider({ children }) {
         method: "eth_requestAccounts",
       });
       await handleAccountsChanged(accounts);
-    } catch (err) {
-      console.error("User rejected wallet connection:", err);
-      setStatus(account ? "connected" : "disconnected");
-      if (err.code === 4001) {
-        setError("Connection request rejected by user.");
-      } else {
-        setError(err.message || "Failed to connect wallet.");
+      if (demoMode) {
+        setDemoMode(false);
       }
+      reportWalletDiagnostic({
+        level: "INFO",
+        demoMode: false,
+        code: "WALLET_CONNECTED",
+        message: `Successfully connected wallet: ${accounts[0]}`,
+        details: { account: accounts[0], previousDemoMode: demoMode },
+      });
+      return { success: true, account: accounts[0] };
+    } catch (err) {
+      setStatus(account ? "connected" : "disconnected");
+      let errMsg = err.message || "Failed to connect wallet.";
+      if (err.code === 4001) {
+        errMsg = "Connection request rejected by user in MetaMask.";
+      } else if (err.code === -32002) {
+        errMsg = "A MetaMask connection request is already pending. Please open your MetaMask extension.";
+      }
+      setError(errMsg);
+      reportWalletDiagnostic({
+        level: "ERROR",
+        demoMode,
+        code: err.code || "ETH_REQUEST_ACCOUNTS_FAILED",
+        message: errMsg,
+        details: { rawMessage: err.message, code: err.code },
+      });
+      return { success: false, code: err.code, error: errMsg };
     }
   };
 
   const disconnectWallet = () => {
     setAccount(null);
     setSigner(null);
-    setStatus("disconnected");
+    setDemoMode(false);
+    setError(null);
+    setStatus(typeof window !== "undefined" && window.ethereum ? "disconnected" : "no_wallet");
   };
 
   const switchNetwork = async (targetChainId = DEFAULT_CHAIN_ID) => {
     setError(null);
     if (typeof window === "undefined" || !window.ethereum) {
-      setError("No Web3 wallet installed.");
+      const errMsg = "No Web3 wallet installed to switch networks.";
+      setError(errMsg);
+      reportWalletDiagnostic({
+        level: "ERROR",
+        demoMode,
+        code: "NO_WALLET_FOR_NETWORK_SWITCH",
+        message: errMsg,
+        details: { targetChainId },
+      });
       return;
     }
 
@@ -182,12 +264,26 @@ export function WalletProvider({ children }) {
             ],
           });
         } catch (addError) {
-          console.error("Failed to add network:", addError);
-          setError("Could not add target network to your wallet.");
+          const errMsg = "Could not add target network to your wallet.";
+          setError(errMsg);
+          reportWalletDiagnostic({
+            level: "ERROR",
+            demoMode,
+            code: addError.code || "ADD_CHAIN_FAILED",
+            message: errMsg,
+            details: { targetChainId, rawMessage: addError.message },
+          });
         }
       } else {
-        console.error("Failed to switch network:", switchError);
-        setError("Network switch request was cancelled or failed.");
+        const errMsg = "Network switch request was cancelled or failed.";
+        setError(errMsg);
+        reportWalletDiagnostic({
+          level: "ERROR",
+          demoMode,
+          code: switchError.code || "SWITCH_CHAIN_FAILED",
+          message: errMsg,
+          details: { targetChainId, rawMessage: switchError.message },
+        });
       }
     }
   };
@@ -195,8 +291,11 @@ export function WalletProvider({ children }) {
   const toggleDemoMode = (enabled) => {
     const nextVal = enabled !== undefined ? enabled : !demoMode;
     setDemoMode(nextVal);
+    setError(null);
     if (nextVal && !account) {
       setStatus("connected");
+    } else if (!nextVal && !account) {
+      setStatus(typeof window !== "undefined" && window.ethereum ? "disconnected" : "no_wallet");
     }
   };
 
@@ -234,7 +333,8 @@ export function WalletProvider({ children }) {
         issuersList,
         setIssuersList,
         adminAddress,
-        setAdminAddress
+        setAdminAddress,
+        reportWalletDiagnostic
       }}
     >
       {children}

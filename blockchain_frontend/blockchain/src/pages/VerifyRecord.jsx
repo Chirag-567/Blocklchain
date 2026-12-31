@@ -73,8 +73,8 @@ export default function VerifyRecord() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-8">
       
       <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-slate-800 text-center space-y-4 shadow-2xl relative overflow-hidden">
-        <div className="w-14 h-14 bg-gradient-to-tr from-purple-600 to-indigo-600 rounded-2xl flex items-center justify-center mx-auto shadow-lg">
-          <ShieldCheck className="w-7 h-7 text-white" />
+        <div className="w-14 h-14 bg-gradient-to-tr from-rose-500 to-rose-300 rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-rose-500/25">
+          <ShieldCheck className="w-7 h-7 text-slate-950" />
         </div>
 
         <div className="space-y-2 max-w-xl mx-auto">
@@ -92,13 +92,13 @@ export default function VerifyRecord() {
               placeholder="Enter Student Address (0x...), Record ID (1), or IPFS Hash (Qm...)"
               value={lookupQuery}
               onChange={(e) => setLookupQuery(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 text-slate-100 text-xs sm:text-sm rounded-xl pl-11 pr-4 py-3 outline-none transition-colors"
+              className="w-full bg-slate-950 border border-slate-800 focus:border-rose-500 text-slate-100 text-xs sm:text-sm rounded-xl pl-11 pr-4 py-3 outline-none transition-colors"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="w-full sm:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-md transition-all shrink-0 flex items-center justify-center gap-2"
+            className="w-full sm:w-auto px-6 py-3 bg-rose-600 hover:bg-rose-500 disabled:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-md transition-all shrink-0 flex items-center justify-center gap-2"
           >
             {loading ? (
               <>
@@ -151,13 +151,20 @@ export default function VerifyRecord() {
                 <h2 className="text-xl font-bold text-white">{verificationResult.record.title}</h2>
               </div>
             </div>
-            <VerifiedBadge record={verificationResult.record} compact />
+            <div className="flex items-center gap-2">
+              {verificationResult.record.isCached && (
+                <span className="text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded font-mono">
+                  Indexed via Backend
+                </span>
+              )}
+              <VerifiedBadge record={verificationResult.record} compact />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div className="p-4 bg-slate-900/80 rounded-2xl border border-slate-800 space-y-1">
               <span className="text-slate-400 flex items-center gap-1 font-sans">
-                <UserCheck className="w-3.5 h-3.5 text-indigo-400" /> Student Address:
+                <UserCheck className="w-3.5 h-3.5 text-rose-400" /> Student Address:
               </span>
               <span className="font-mono text-slate-200 font-medium break-all">{verificationResult.record.student}</span>
             </div>
@@ -185,13 +192,13 @@ export default function VerifyRecord() {
           <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-3">
             <div className="flex items-center justify-between text-xs text-slate-400 font-sans border-b border-slate-800 pb-2">
               <span className="flex items-center gap-1.5 text-slate-200 font-semibold">
-                <Database className="w-4 h-4 text-purple-400" /> IPFS Decentralized File Check
+                <Database className="w-4 h-4 text-rose-400" /> IPFS Decentralized File Check
               </span>
               <a
                 href={getIPFSGatewayUrl(verificationResult.record.ipfsHash)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1 text-indigo-400 hover:text-indigo-300 text-xs"
+                className="flex items-center gap-1 text-rose-400 hover:text-rose-300 text-xs"
               >
                 <span>View File on IPFS Gateway</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -201,7 +208,7 @@ export default function VerifyRecord() {
             <div className="font-mono text-xs text-slate-300 space-y-1">
               <div className="flex justify-between">
                 <span className="text-slate-500">IPFS CID Hash:</span>
-                <span className="text-purple-300 font-medium break-all">{verificationResult.record.ipfsHash}</span>
+                <span className="text-emerald-300 font-medium break-all">{verificationResult.record.ipfsHash}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Smart Contract Address:</span>
@@ -219,7 +226,7 @@ export default function VerifyRecord() {
           <div className="flex justify-end">
             <Link
               to={`/portfolio/${verificationResult.record.student}`}
-              className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-medium transition-colors"
+              className="flex items-center gap-2 px-5 py-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-medium transition-colors"
             >
               <Award className="w-4 h-4" />
               <span>View Full Student Portfolio</span>
@@ -238,7 +245,7 @@ export default function VerifyRecord() {
             </span>
             <Link
               to={`/portfolio/${verificationResult.address}`}
-              className="text-xs text-white underline hover:text-indigo-300"
+              className="text-xs text-white underline hover:text-rose-300"
             >
               Go to Portfolio Page
             </Link>

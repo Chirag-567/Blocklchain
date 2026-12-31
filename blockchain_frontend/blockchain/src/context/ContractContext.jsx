@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { ethers } from "ethers";
 import { 
   CONTRACT_ADDRESS, 
@@ -9,12 +9,50 @@ import {
 } from "../constants/contractConfig";
 import { useWallet } from "../hooks/useWallet";
 import { ContractContext } from "./ContractContextCore";
+import { 
+  checkBackendHealth, 
+  fetchStudentRecordsFromCache, 
+  fetchRecordByIdOrHashFromCache, 
+  cacheStudentRecord, 
+  seedInitialRecordsToCache,
+  fetchRecordStats 
+} from "../services/apiService";
 
 export function ContractProvider({ children }) {
   const { provider, signer, account, demoMode, issuersList, setIssuersList } = useWallet();
   const [localRecords, setLocalRecords] = useState(MOCK_RECORDS);
+  const [backendStatus, setBackendStatus] = useState({ online: false, database: "checking" });
 
   const isRealContractDeployed = CONTRACT_ADDRESS && CONTRACT_ADDRESS !== "0x0000000000000000000000000000000000000000";
+
+  const refreshBackendStatus = useCallback(async () => {
+    const health = await checkBackendHealth();
+    setBackendStatus(health);
+    return health;
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    checkBackendHealth().then(async (health) => {
+      if (!isMounted) return;
+      setBackendStatus(health);
+
+      if (health.online) {
+        try {
+          const stats = await fetchRecordStats();
+          if (stats && stats.totalRecords === 0) {
+            await seedInitialRecordsToCache(MOCK_RECORDS);
+          }
+        } catch (err) {
+          console.warn("Backend seeding check skipped:", err);
+        }
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const getReadContract = useCallback(() => {
     if (!isRealContractDeployed) return null;
@@ -42,6 +80,10 @@ export function ContractProvider({ children }) {
     }
   }, [signer, isRealContractDeployed]);
 
+  /**
+   * High-Performance Cache-First Student Records Query
+   * Queries MongoDB indexer cache for instant responsiveness, falling back to on-chain/local data
+   */
   const getStudentRecords = useCallback(async (studentAddress) => {
     if (!studentAddress || !ethers.isAddress(studentAddress)) {
       throw new Error("Invalid Ethereum wallet address format.");
@@ -49,10 +91,34 @@ export function ContractProvider({ children }) {
 
     const normalizedAddr = studentAddress.toLowerCase();
 
+    // 1. Try to fetch from backend indexer cache first (instant response)
+    try {
+      const cached = await fetchStudentRecordsFromCache(studentAddress);
+      if (cached && Array.isArray(cached) && cached.length > 0) {
+        return cached.map(r => ({
+          id: r.recordId ? r.recordId.toString() : (r.id || "").toString(),
+          student: r.student,
+          recordType: r.recordType,
+          title: r.title,
+          description: r.description,
+          ipfsHash: r.ipfsHash,
+          issuer: r.issuer,
+          timestamp: Number(r.timestamp),
+          txHash: r.txHash,
+          isOnChain: true,
+          isCached: true,
+        }));
+      }
+    } catch (e) {
+      console.warn("Backend cache lookup skipped:", e);
+    }
+
+    // 2. Demo mode or unconfigured contract fallback to local state
     if (demoMode || !isRealContractDeployed) {
       return localRecords.filter(r => r.student.toLowerCase() === normalizedAddr);
     }
 
+    // 3. Query on-chain smart contract directly
     try {
       const contract = getReadContract();
       if (!contract) {
@@ -60,7 +126,7 @@ export function ContractProvider({ children }) {
       }
 
       const records = await contract.getStudentRecords(studentAddress);
-      return records.map((r, idx) => ({
+      const mapped = records.map((r, idx) => ({
         id: r.id ? r.id.toString() : (idx + 1).toString(),
         student: r.student,
         recordType: r.recordType,
@@ -69,27 +135,59 @@ export function ContractProvider({ children }) {
         ipfsHash: r.ipfsHash,
         issuer: r.issuer,
         timestamp: Number(r.timestamp),
-        isOnChain: true
+        isOnChain: true,
       }));
+
+      // Asynchronously index on-chain records into MongoDB cache
+      mapped.forEach(rec => cacheStudentRecord(rec).catch(() => {}));
+
+      return mapped;
     } catch (err) {
       console.warn("RPC Read error for student records, returning cached data:", err);
       return localRecords.filter(r => r.student.toLowerCase() === normalizedAddr);
     }
   }, [demoMode, isRealContractDeployed, getReadContract, localRecords]);
 
+  /**
+   * Record Verification & Lookup by ID, IPFS Hash, or TxHash
+   */
   const getRecordById = useCallback(async (recordIdOrHash) => {
     if (!recordIdOrHash) throw new Error("Please provide a record ID or IPFS hash.");
 
     const trimmed = recordIdOrHash.trim();
 
+    // 1. Try Backend Indexer cache first
+    try {
+      const cached = await fetchRecordByIdOrHashFromCache(trimmed);
+      if (cached) {
+        return {
+          id: cached.recordId || cached.id,
+          student: cached.student,
+          recordType: cached.recordType,
+          title: cached.title,
+          description: cached.description,
+          ipfsHash: cached.ipfsHash,
+          issuer: cached.issuer,
+          timestamp: Number(cached.timestamp),
+          txHash: cached.txHash,
+          isOnChain: true,
+          isCached: true,
+        };
+      }
+    } catch (e) {
+      console.warn("Backend cache lookup for record skipped:", e);
+    }
+
+    // 2. Demo mode / local records lookup
     if (demoMode || !isRealContractDeployed) {
       const found = localRecords.find(
         r => r.id.toString() === trimmed || r.ipfsHash === trimmed || r.title.toLowerCase().includes(trimmed.toLowerCase())
       );
-      if (!found) throw new Error(`Record "${trimmed}" was not found on-chain.`);
+      if (!found) throw new Error(`Record "${trimmed}" was not found.`);
       return { ...found, isOnChain: true };
     }
 
+    // 3. Contract RPC lookup
     try {
       const contract = getReadContract();
       if (!contract) {
@@ -101,7 +199,7 @@ export function ContractProvider({ children }) {
       if (/^\d+$/.test(trimmed)) {
         const r = await contract.getRecordById(trimmed);
         if (!r || !r.title) throw new Error("Record ID does not exist on-chain.");
-        return {
+        const resolved = {
           id: r.id ? r.id.toString() : trimmed,
           student: r.student,
           recordType: r.recordType,
@@ -112,6 +210,10 @@ export function ContractProvider({ children }) {
           timestamp: Number(r.timestamp),
           isOnChain: true
         };
+
+        // Cache in backend
+        cacheStudentRecord(resolved).catch(() => {});
+        return resolved;
       } else {
         const found = localRecords.find(r => r.ipfsHash === trimmed);
         if (!found) throw new Error("Record with specified IPFS hash not found on-chain.");
@@ -158,6 +260,9 @@ export function ContractProvider({ children }) {
     }
   }, [demoMode, isRealContractDeployed, getReadContract, issuersList]);
 
+  /**
+   * Issue Record on Smart Contract & Automatically Index in MongoDB Cache
+   */
   const issueRecord = useCallback(async ({ studentAddress, recordType, title, description, ipfsHash }, onStatusUpdate) => {
     if (!studentAddress || !ethers.isAddress(studentAddress)) {
       throw new Error("Invalid student Ethereum address.");
@@ -197,11 +302,16 @@ export function ContractProvider({ children }) {
 
       setLocalRecords(prev => [newRecord, ...prev]);
 
+      // Automatically index in backend MongoDB cache
+      cacheStudentRecord(newRecord).catch(err => {
+        console.warn("Failed to index simulated record in MongoDB:", err);
+      });
+
       onStatusUpdate?.({
         step: "confirmed",
         txHash: simulatedTxHash,
         recordId: newRecord.id,
-        message: "Record successfully verified and stored on-chain!"
+        message: "Record successfully verified, stored on-chain, and indexed in backend cache!"
       });
 
       return { success: true, txHash: simulatedTxHash, record: newRecord };
@@ -221,11 +331,30 @@ export function ContractProvider({ children }) {
 
       const receipt = await tx.wait(1);
 
+      const onChainRecord = {
+        recordId: (localRecords.length + 1).toString(),
+        student: ethers.getAddress(studentAddress),
+        recordType,
+        title,
+        description,
+        ipfsHash,
+        issuer: account,
+        timestamp: Math.floor(Date.now() / 1000),
+        txHash: tx.hash,
+        blockNumber: receipt.blockNumber,
+        isOnChain: true
+      };
+
+      // Automatically index confirmed on-chain record in MongoDB cache
+      cacheStudentRecord(onChainRecord).catch(err => {
+        console.warn("Failed to index on-chain record in MongoDB:", err);
+      });
+
       onStatusUpdate?.({
         step: "confirmed",
         txHash: tx.hash,
         blockNumber: receipt.blockNumber,
-        message: "Record successfully written to Polygon/Sepolia smart contract!"
+        message: "Record successfully written to smart contract and indexed in MongoDB cache!"
       });
 
       return { success: true, txHash: tx.hash, receipt };
@@ -330,7 +459,10 @@ export function ContractProvider({ children }) {
         addIssuer,
         removeIssuer,
         isRealContractDeployed,
-        localRecords
+        localRecords,
+        backendStatus,
+        refreshBackendStatus,
+        fetchRecordStats,
       }}
     >
       {children}
