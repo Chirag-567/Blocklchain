@@ -1,21 +1,30 @@
 const mongoose = require('mongoose');
 
 const connectDB = async () => {
-  const uri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/blockchain_db';
+  const uri = process.env.MONGO_URI;
+
+  if (!uri || uri.trim() === '') {
+    console.log('⚠️ MONGO_URI is not set in .env. Ready for your new MongoDB connection string.');
+    return;
+  }
+
   try {
     const conn = await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
-    console.log(`MongoDB Connected: ${conn.connection.host}`);
+    console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
   } catch (error) {
-    console.warn(`Primary MongoDB connection failed (${error.message}). Trying local fallback...`);
-    try {
-      const conn = await mongoose.connect('mongodb://127.0.0.1:27017/blockchain_db');
-      console.log(`Local MongoDB Connected: ${conn.connection.host}`);
-    } catch (localErr) {
-      console.error(`⚠️ Error connecting to MongoDB: ${localErr.message}`);
-      console.warn(`⚠️ Warning: Server is running without a active MongoDB connection. Start your local MongoDB server ('mongod' or 'brew services start mongodb-community') or update MONGO_URI in .env.`);
-    }
+    console.error(`⚠️ Error connecting to MongoDB: ${error.message}`);
+  }
+};
+
+const disconnectDB = async () => {
+  try {
+    await mongoose.disconnect();
+    console.log('MongoDB disconnected successfully.');
+  } catch (error) {
+    console.error(`⚠️ Error disconnecting MongoDB: ${error.message}`);
   }
 };
 
 module.exports = connectDB;
-
+module.exports.connectDB = connectDB;
+module.exports.disconnectDB = disconnectDB;
